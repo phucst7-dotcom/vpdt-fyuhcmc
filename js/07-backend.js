@@ -4,6 +4,7 @@
 
 function saveSiteCfg() {
   try { localStorage.setItem('fyu_site_config_v1', JSON.stringify(state.siteConfig)); } catch (e) {}
+  if (typeof sbSaveSiteConfig === 'function') sbSaveSiteConfig(state.siteConfig);
   applyThemeConfig();
 }
 function resetThemeDefaults() {
@@ -59,6 +60,7 @@ function renderBackend(el) {
           <p class="text-xs text-slate-500 mt-0.5">Chủ động chỉnh font chữ, cỡ chữ, màu sắc, logo, nội dung trang chủ và tin tức — áp dụng ngay lập tức</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button onclick="sbPushAllLocalToCloud()" class="d-btn-primary text-xs">☁️ Đồng bộ Supabase</button>
           <button onclick="exportSiteConfigJson()" class="d-btn-ghost text-xs">Xuất cấu hình JSON</button>
           <input id="importCfgInput" type="file" accept="application/json" class="hidden" onchange="importSiteConfigJson(event)" />
           <button onclick="document.getElementById('importCfgInput').click()" class="d-btn-ghost text-xs">Nhập JSON</button>

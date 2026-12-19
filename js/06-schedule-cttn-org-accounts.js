@@ -146,7 +146,7 @@ function renderSchedule(el) {
 }
 function approveSched(id, st) {
   const s = state.schedules.find(x => x.id === id);
-  if (s) { s.status = st; showToast(`Văn phòng đã ${st.toLowerCase()} lịch ${s.unit}.`, 'success'); renderView(); }
+  if (s) { s.status = st; if (typeof sbUpsertSchedule === 'function') sbUpsertSchedule(s); showToast(`Văn phòng đã ${st.toLowerCase()} lịch ${s.unit}.`, 'success'); renderView(); }
 }
 function openRegisterScheduleModal() {
   openModal('Đăng ký lịch tuần mới', `
@@ -182,6 +182,7 @@ function submitSchedule(e) {
     prep: fd.get('prep') || '—', docs: '—', note: fd.get('note') || '—', status: 'Chờ duyệt'
   });
   closeModal();
+  if (typeof sbUpsertSchedule === 'function') sbUpsertSchedule(state.schedules[0]);
   showToast('Đã gửi đăng ký lịch tuần chờ Văn phòng duyệt.', 'success');
   renderView();
 }
@@ -322,6 +323,7 @@ function submitDirEntry(e, id) {
   } else {
     state.directory.push(Object.assign({ id: 'DB' + (state.directory.length + 10) }, item));
   }
+  if (typeof sbUpsertDirectory === 'function') { const entry = id ? state.directory.find(x => x.id === id) : state.directory[0]; if (entry) sbUpsertDirectory(entry); }
   closeModal(); showToast('Đã lưu danh bạ.', 'success'); renderView();
 }
 
@@ -368,8 +370,8 @@ function renderAccounts(el) {
     </div>
   `;
 }
-function resetPw(id) { const a = state.accounts.find(x => x.id===id); if (a) { a.password = `FYU@${Math.floor(1000+Math.random()*9000)}`; state.revealedPw[id] = true; saveAccounts(); showToast(`Đã đặt lại mật khẩu cho ${a.username}`, 'success'); renderView(); } }
-function toggleLock(id) { const a = state.accounts.find(x => x.id===id); if (a) { a.status = a.status==='Hoạt động'?'Tạm khóa':'Hoạt động'; saveAccounts(); renderView(); } }
+function resetPw(id) { const a = state.accounts.find(x => x.id===id); if (a) { a.password = `FYU@${Math.floor(1000+Math.random()*9000)}`; state.revealedPw[id] = true; saveAccounts(); if (typeof sbUpsertAccount === 'function') sbUpsertAccount(a); showToast(`Đã đặt lại mật khẩu cho ${a.username}`, 'success'); renderView(); } }
+function toggleLock(id) { const a = state.accounts.find(x => x.id===id); if (a) { a.status = a.status==='Hoạt động'?'Tạm khóa':'Hoạt động'; saveAccounts(); if (typeof sbUpsertAccount === 'function') sbUpsertAccount(a); renderView(); } }
 function openNewAcc() {
   openModal('Cấp tài khoản mới', `
     <form onsubmit="submitNewAcc(event)" class="space-y-3">
@@ -388,6 +390,7 @@ function submitNewAcc(e) {
   const fd = new FormData(e.target);
   const u = String(fd.get('user')).trim().toLowerCase();
   state.accounts.push({ id: 'AC'+(state.accounts.length+1), username: u, password: String(fd.get('pass')), displayName: String(fd.get('name')), group: String(fd.get('role')), role: String(fd.get('role')), unit: String(fd.get('name')), status: 'Hoạt động' }); saveAccounts();
+  if (typeof sbUpsertAccount === 'function') sbUpsertAccount(state.accounts[state.accounts.length-1]);
   closeModal(); showToast(`Đã cấp tài khoản ${u}`, 'success'); renderView();
 }
 

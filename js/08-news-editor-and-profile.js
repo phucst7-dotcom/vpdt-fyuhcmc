@@ -327,6 +327,7 @@ function publishWordArticle() {
       });
       saveNewsArticles();
       const savedId = state.editingNewsId;
+      if (typeof sbUpsertNews === 'function') sbUpsertNews(state.newsArticles[idx]);
       state.editingNewsId = null;
       state.draftCoverImage = '';
       showToast('Đã cập nhật bài viết thành công!', 'success');
@@ -354,12 +355,14 @@ function publishWordArticle() {
   });
   state.draftCoverImage = '';
   saveNewsArticles();
+  if (typeof sbUpsertNews === 'function') sbUpsertNews(state.newsArticles[0]);
   showToast('Đã đăng bài viết mới lên Tin tức & Trang chủ!', 'success');
   openNewsArticle(newId);
 }
 function deleteNews(id) {
   state.newsArticles = state.newsArticles.filter(n => n.id !== id);
   saveNewsArticles();
+  if (typeof sbDeleteNews === 'function') sbDeleteNews(id);
   showToast('Đã xóa bài tin.', 'info'); renderView();
 }
 
@@ -393,6 +396,7 @@ async function handleAvatarUpload(e) {
     const idx = state.accounts.findIndex(a => a.id === state.currentUser.id);
     if (idx >= 0) state.accounts[idx].avatar = dataUrl;
     saveAccounts();
+    if (typeof sbUpsertAccount === 'function') sbUpsertAccount(state.currentUser);
     updateHeaderProfileChip();
     renderView();
     showToast('Đã cập nhật ảnh đại diện!', 'success');
@@ -407,6 +411,7 @@ function removeUserAvatar() {
   const idx = state.accounts.findIndex(a => a.id === state.currentUser.id);
   if (idx >= 0) state.accounts[idx].avatar = '';
   saveAccounts();
+  if (typeof sbUpsertAccount === 'function') sbUpsertAccount(state.currentUser);
   updateHeaderProfileChip();
   renderView();
   showToast('Đã xóa ảnh đại diện.', 'info');
@@ -429,6 +434,7 @@ function savePersonalProfile(e) {
   const idx = state.accounts.findIndex(a => a.id === state.currentUser.id);
   if (idx >= 0) Object.assign(state.accounts[idx], updates);
   saveAccounts();
+  if (typeof sbUpsertAccount === 'function') sbUpsertAccount(state.currentUser);
   updateHeaderProfileChip();
   renderView();
   showToast('Đã lưu thông tin cá nhân thành công!', 'success');
@@ -455,6 +461,7 @@ function changePersonalPassword(e) {
   const idx = state.accounts.findIndex(a => a.id === state.currentUser.id);
   if (idx >= 0) state.accounts[idx].password = newPw;
   saveAccounts();
+  if (typeof sbUpsertAccount === 'function') sbUpsertAccount(state.currentUser);
   ['pwCurrent', 'pwNew', 'pwConfirm'].forEach(id => { const inp = document.getElementById(id); if (inp) inp.value = ''; });
   showToast('Đã đổi mật khẩu thành công!', 'success');
 }

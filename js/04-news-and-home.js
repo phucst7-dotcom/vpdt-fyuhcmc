@@ -114,7 +114,7 @@ function openNewsModal(id) {
 }
 function likeNews(id) {
   const n = state.newsArticles.find(x => x.id === id);
-  if (n) { n.likes += 1; saveNewsArticles(); renderView(); showToast('Cảm ơn bạn đã yêu thích bài viết!', 'success'); }
+  if (n) { n.likes += 1; saveNewsArticles(); if (typeof sbUpsertNews === 'function') sbUpsertNews(n); renderView(); showToast('Cảm ơn bạn đã yêu thích bài viết!', 'success'); }
 }
 function copyNewsLink(id) {
   const url = `${window.location.origin}${window.location.pathname}#news-${id}`;

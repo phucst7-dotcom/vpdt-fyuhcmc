@@ -181,4 +181,5 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   requestAnimationFrame(tick);
 })();
+if (typeof sbSyncAllFromCloud === 'function') { setTimeout(() => sbSyncAllFromCloud(), 300); }
 

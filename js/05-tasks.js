@@ -212,6 +212,7 @@ function submitNewTask(e) {
       icsContent: buildIcsFileContent({ id, title: fd.get('title'), assigner: me, end: fd.get('end'), desc: fd.get('desc') })
     });
   }
+  if (typeof sbUpsertTask === 'function') sbUpsertTask(state.tasks[0]);
   closeModal(); showToast(`Đã giao việc ${id} và bật nhắc tự động.`, 'success'); renderView();
 }
 
@@ -289,9 +290,9 @@ function renderTaskModal() {
       </div>`;
   } else if (state.activeTaskTab === 'docs') {
     body.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-      <div class="flex justify-between items-center"><h4 class="text-xs font-bold uppercase text-slate-700">Tài liệu công việc</h4><button onclick="addDocPrompt('${t.id}')" class="d-btn-ghost py-1 text-xs">+ Đính kèm link</button></div>
+      <div class="flex justify-between items-center"><h4 class="text-xs font-bold uppercase text-slate-700">Tài liệu công việc</h4><input id="taskDocFileInput" type="file" class="hidden" onchange="handleTaskDocUpload(event, '${t.id}')" /><button onclick="document.getElementById('taskDocFileInput').click()" class="d-btn-primary py-1.5 px-3 text-xs">📎 Tải file đính kèm</button></div>
       <table class="d-tbl w-full text-left"><thead><tr><th>STT</th><th>Tên tài liệu</th><th>Nguồn</th><th>Kích thước</th><th>Tạo bởi</th></tr></thead>
-      <tbody>${t.docs.length === 0 ? `<tr><td colspan="5" class="text-center py-6 text-slate-400">Không có tài liệu nào.</td></tr>` : t.docs.map((d,i)=>`<tr><td>${i+1}</td><td class="font-semibold text-accent">${d.name}</td><td>${d.source}</td><td>${d.size}</td><td>${d.by}</td></tr>`).join('')}</tbody></table></div>`;
+      <tbody>${t.docs.length === 0 ? `<tr><td colspan="5" class="text-center py-6 text-slate-400">Không có tài liệu nào.</td></tr>` : t.docs.map((d,i)=>`<tr><td>${i+1}</td><td class="font-semibold text-accent">${d.url ? `<a href="${d.url}" target="_blank" rel="noopener noreferrer" class="hover:underline">${d.name} ↗</a>` : d.name}</td><td>${d.source}</td><td>${d.size}</td><td>${d.by}</td></tr>`).join('')}</tbody></table></div>`;
   } else if (state.activeTaskTab === 'members') {
     body.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl overflow-x-auto"><table class="d-tbl w-full text-left"><thead><tr><th>STT</th><th>Tên thành viên</th><th>Vai trò</th><th class="text-center">Lượt xem</th><th>Truy cập gần nhất</th></tr></thead>
     <tbody>${t.members.map((m,i)=>`<tr><td>${i+1}</td><td class="font-semibold">${m.name}</td><td><span class="status-pill bg-blue-50 text-accent">${m.role}</span></td><td class="text-center"><span class="w-6 h-6 rounded-full bg-purple-100 text-purple-700 inline-flex items-center justify-center text-xs font-bold">${m.views}</span></td><td class="tabular-nums">${m.last}</td></tr>`).join('')}</tbody></table></div>`;
@@ -302,9 +303,9 @@ function renderTaskModal() {
       <div class="p-3 rounded bg-blue-50 border border-blue-100 text-xs text-accent-deep">Khi nộp báo cáo, hệ thống gửi thông báo ngay đến <strong>${t.assigner}</strong>. Người giao có <strong>2 ngày làm việc</strong> để góp ý.</div>
       <form onsubmit="submitReport(event,'${t.id}')" class="space-y-2">
         <textarea name="text" required rows="3" placeholder="Nhập nội dung báo cáo tiến độ / link sản phẩm..." class="d-input w-full text-xs"></textarea>
-        <div class="flex justify-end"><button type="submit" class="d-btn-primary py-1.5 text-xs">Gửi báo cáo công việc</button></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1"><label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full hover:bg-blue-50"><input name="reportFile" type="file" class="text-[11px] max-w-[230px]" /></label><button type="submit" class="d-btn-primary py-1.5 text-xs">Gửi báo cáo công việc</button></div>
       </form>
-      ${t.reports.length === 0 ? `<div class="text-xs text-slate-400 text-center py-4">Chưa có báo cáo nào.</div>` : t.reports.map(r=>`<div class="p-3.5 border border-slate-200 rounded text-xs space-y-1"><div class="flex justify-between"><strong>${r.user}</strong><span class="text-slate-400">${r.time}</span></div><p class="text-slate-700">${r.text}</p><div class="text-[11px] text-amber-700">Hạn góp ý SLA: ${r.slaDue} · Kết quả: <strong>${r.feedback}</strong></div></div>`).join('')}
+      ${t.reports.length === 0 ? `<div class="text-xs text-slate-400 text-center py-4">Chưa có báo cáo nào.</div>` : t.reports.map(r=>`<div class="p-3.5 border border-slate-200 rounded text-xs space-y-1"><div class="flex justify-between"><strong>${r.user}</strong><span class="text-slate-400">${r.time}</span></div><p class="text-slate-700">${r.text}</p>${r.fileUrl ? `<div class="pt-1"><a href="${r.fileUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-accent-deep font-semibold text-[11px] hover:bg-blue-100">📎 ${r.fileName || "Xem file báo cáo"} ${r.fileSize ? `(${r.fileSize})` : ""} ↗</a></div>` : ""}<div class="text-[11px] text-amber-700">Hạn góp ý SLA: ${r.slaDue} · Kết quả: <strong>${r.feedback}</strong></div></div>`).join('')}
     </div>`;
   } else {
     body.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
@@ -323,16 +324,51 @@ function toggleChk(tid, idx) {
   const done = t.checklist.filter(c => c.done).length;
   t.progress = t.checklist.length ? Math.round((done / t.checklist.length) * 100) : 0;
   if (t.progress === 100) t.status = 'Đã hoàn thành';
+  if (typeof sbUpsertTask === 'function') sbUpsertTask(t);
   renderTaskModal(); renderView();
 }
-function addChk(e, tid) { e.preventDefault(); const t = state.tasks.find(x => x.id === tid); if (!t) return; t.checklist.push({ text: new FormData(e.target).get('text'), done: false }); renderTaskModal(); }
-function addComment(e, tid) { e.preventDefault(); const t = state.tasks.find(x => x.id === tid); if (!t) return; const me = state.currentUser ? state.currentUser.displayName : 'Thành viên'; t.comments.push({ user: me, time: 'Vừa xong', text: new FormData(e.target).get('msg') }); renderTaskModal(); }
-function addDocPrompt(tid) { const t = state.tasks.find(x => x.id === tid); if (!t) return; t.docs.push({ name: 'Báo cáo cập nhật.pdf', source: 'Google Drive', size: '420 KB', by: state.currentUser ? state.currentUser.displayName : 'Thành viên' }); showToast('Đã đính kèm tài liệu mẫu.', 'success'); renderTaskModal(); }
-function submitReport(e, tid) {
+function addChk(e, tid) { e.preventDefault(); const t = state.tasks.find(x => x.id === tid); if (!t) return; t.checklist.push({ text: new FormData(e.target).get('text'), done: false }); if (typeof sbUpsertTask === 'function') sbUpsertTask(t); renderTaskModal(); }
+function addComment(e, tid) { e.preventDefault(); const t = state.tasks.find(x => x.id === tid); if (!t) return; const me = state.currentUser ? state.currentUser.displayName : 'Thành viên'; t.comments.push({ user: me, time: 'Vừa xong', text: new FormData(e.target).get('msg') }); if (typeof sbUpsertTask === 'function') sbUpsertTask(t); renderTaskModal(); }
+async function handleTaskDocUpload(e, tid) {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  const t = state.tasks.find(x => x.id === tid); if (!t) return;
+  const sizeLabel = file.size > 1024 * 1024 ? (file.size / (1024 * 1024)).toFixed(2) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+  const me = state.currentUser ? state.currentUser.displayName : 'Thành viên';
+  try {
+    showToast('Đang tải file lên Supabase Storage...', 'info');
+    const uploaded = await sbUploadFile('reports', `tasks/${tid}`, file);
+    t.docs.unshift({ name: file.name, url: uploaded.url, source: 'Supabase Storage', size: sizeLabel, by: me });
+    await sbUpsertTask(t);
+    showToast('Đã tải file lên đám mây thành công!', 'success');
+    renderTaskModal();
+  } catch (err) {
+    showToast('Tải file thất bại: ' + (err.message || 'Kiểm tra lại bucket reports trên Supabase.'), 'error');
+  }
+  e.target.value = '';
+}
+async function submitReport(e, tid) {
   e.preventDefault(); const t = state.tasks.find(x => x.id === tid); if (!t) return;
   const me = state.currentUser ? state.currentUser.displayName : 'Chi đoàn';
-  const repText = new FormData(e.target).get('text');
-  t.reports.unshift({ user: me, time: '19/12/2026 09:30', text: repText, slaDue: '22/12/2026 09:30 (2 ngày làm việc)', feedback: 'Chờ góp ý' });
+  const fd = new FormData(e.target);
+  const repText = fd.get('text');
+  const file = e.target.querySelector('input[name="reportFile"]')?.files?.[0] || null;
+  let fileUrl = '', fileName = '', fileSize = '';
+  if (file) {
+    fileName = file.name;
+    fileSize = file.size > 1024 * 1024 ? (file.size / (1024 * 1024)).toFixed(2) + ' MB' : Math.max(1, Math.round(file.size / 1024)) + ' KB';
+    try {
+      showToast('Đang tải file báo cáo lên Supabase...', 'info');
+      const up = await sbUploadFile('reports', `reports/${tid}`, file);
+      fileUrl = up.url;
+      t.docs.unshift({ name: fileName, url: fileUrl, source: 'Báo cáo (Supabase)', size: fileSize, by: me });
+    } catch (err) {
+      showToast('Không tải được file đính kèm: ' + (err.message || 'Kiểm tra bucket reports.'), 'error');
+      return;
+    }
+  }
+  const nowStr = new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+  t.reports.unshift({ user: me, time: nowStr, text: repText, fileUrl, fileName, fileSize, slaDue: '2 ngày làm việc', feedback: 'Chờ góp ý' });
+  if (typeof sbUpsertTask === 'function') sbUpsertTask(t);
   state.notifications.unshift({ title: `Báo cáo mới: ${t.id}`, body: `${me} đã nộp báo cáo. ${t.assigner} có 2 ngày làm việc để góp ý.`, time: 'Vừa xong' });
   const assignerDir = state.directory.find(d => d.name === t.assigner);
   if (assignerDir && assignerDir.email && assignerDir.email.includes('@') && state.siteConfig.emailWebhookUrl && state.siteConfig.autoSendEmailOnTask !== false) {
@@ -355,6 +391,7 @@ function submitExt(e, tid) {
   e.preventDefault(); const t = state.tasks.find(x => x.id === tid); if (!t) return;
   const fd = new FormData(e.target);
   t.extensions.unshift({ newEnd: fd.get('newEnd'), reason: fd.get('reason'), status: 'Chờ duyệt' });
+  if (typeof sbUpsertTask === 'function') sbUpsertTask(t);
   showToast('Đã gửi yêu cầu gia hạn xử lý.', 'success'); renderTaskModal();
 }
 
