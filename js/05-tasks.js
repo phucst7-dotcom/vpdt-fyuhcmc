@@ -110,7 +110,7 @@ function renderTasks(el) {
                     <td class="whitespace-nowrap"><span class="text-xs font-medium">${t.assignee}</span></td>
                     <td class="text-center"><span class="progress-ring mx-auto" style="background:conic-gradient(${ringColor} ${t.progress*3.6}deg, #e2e8f0 0deg)"><span>${t.progress}%</span></span></td>
                     <td><span class="status-pill border ${dueCls}">${t.dueLabel}</span></td>
-                    <td><span class="status-pill border ${t.eval==='Đạt'?'bg-emerald-50 text-emerald-700 border-emerald-200':'bg-amber-50 text-amber-700 border-amber-200'}">${t.eval}</span></td>
+                    <td><span class="status-pill border ${(t.eval||'Chờ duyệt')==='Đạt'?'bg-emerald-50 text-emerald-700 border-emerald-200':'bg-amber-50 text-amber-700 border-amber-200'}">${t.eval||'Chờ duyệt'}</span></td>
                     <td><span class="status-pill border ${stCls}">${t.status}</span></td>
                     <td class="text-right whitespace-nowrap" onclick="event.stopPropagation()">
                       <a href="${buildGCalLink(t)}" target="_blank" rel="noopener" title="Thêm nhắc hẹn Google Calendar" class="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"><i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>GCal</a>

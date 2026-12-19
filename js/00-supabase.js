@@ -1,5 +1,5 @@
 // ============================================================================
-// Kết nối Supabase Cloud (Database + Storage) cho vanphongdientu.fyuhcmc.vn
+// Kết nối Supabase Cloud (Database + Storage + Realtime) cho vanphongdientu.fyuhcmc.vn
 // ============================================================================
 
 const SUPABASE_URL = 'https://jvnltkrdhoonlrmwehyn.supabase.co';
@@ -7,6 +7,7 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_IFXEAQrGb0CRAo2tXSS-6A_ciVJtsRc
 
 window.sbStatus = {
   connected: false,
+  realtime: false,
   lastSync: null,
   lastError: '',
   mode: 'local'
@@ -30,6 +31,15 @@ function sbReady() {
 function sbSafeFileName(name) {
   const base = String(name || 'file').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   return base.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_').slice(0, 80);
+}
+
+function sbReportWriteError(label, err) {
+  const msg = (err && (err.message || err.details || err.hint)) || String(err);
+  window.sbStatus.lastError = `${label}: ${msg}`;
+  console.warn(`Supabase [${label}] error:`, err);
+  if (typeof showToast === 'function') {
+    showToast(`Chưa lưu được lên Cloud (${label}): ${msg}`, 'error');
+  }
 }
 
 // Chuyển đổi Account object (JS <-> DB snake_case)
@@ -123,14 +133,14 @@ async function sbUploadFile(bucket, prefix, file) {
   return { url: data.publicUrl, path };
 }
 
-// Các hàm ghi lẻ lên Supabase (chạy ngầm, lỗi không làm sập giao diện)
+// Các hàm ghi lên Supabase (hiện thông báo lỗi rõ ràng nếu ghi thất bại)
 async function sbUpsertAccount(acc) {
   if (!sbReady() || !acc || !acc.id) return false;
   try {
     const { error } = await window.sb.from('accounts').upsert(sbAccToRow(acc), { onConflict: 'id' });
     if (error) throw error;
     return true;
-  } catch (e) { console.warn('sbUpsertAccount:', e.message || e); return false; }
+  } catch (e) { sbReportWriteError('Tài khoản', e); return false; }
 }
 async function sbUpsertNews(n) {
   if (!sbReady() || !n || !n.id) return false;
@@ -138,7 +148,7 @@ async function sbUpsertNews(n) {
     const { error } = await window.sb.from('news_articles').upsert(sbNewsToRow(n), { onConflict: 'id' });
     if (error) throw error;
     return true;
-  } catch (e) { console.warn('sbUpsertNews:', e.message || e); return false; }
+  } catch (e) { sbReportWriteError('Tin tức', e); return false; }
 }
 async function sbDeleteNews(id) {
   if (!sbReady() || !id) return false;
@@ -146,15 +156,16 @@ async function sbDeleteNews(id) {
     const { error } = await window.sb.from('news_articles').delete().eq('id', id);
     if (error) throw error;
     return true;
-  } catch (e) { console.warn('sbDeleteNews:', e.message || e); return false; }
+  } catch (e) { sbReportWriteError('Xóa tin', e); return false; }
 }
 async function sbUpsertTask(t) {
   if (!sbReady() || !t || !t.id) return false;
   try {
     const { error } = await window.sb.from('tasks').upsert({ id: t.id, data: t, updated_at: new Date().toISOString() }, { onConflict: 'id' });
     if (error) throw error;
+    window.sbStatus.lastSync = new Date().toLocaleTimeString('vi-VN');
     return true;
-  } catch (e) { console.warn('sbUpsertTask:', e.message || e); return false; }
+  } catch (e) { sbReportWriteError('Công việc', e); return false; }
 }
 async function sbUpsertSchedule(s) {
   if (!sbReady() || !s || !s.id) return false;
@@ -162,7 +173,7 @@ async function sbUpsertSchedule(s) {
     const { error } = await window.sb.from('weekly_schedules').upsert({ id: s.id, data: s, updated_at: new Date().toISOString() }, { onConflict: 'id' });
     if (error) throw error;
     return true;
-  } catch (e) { console.warn('sbUpsertSchedule:', e.message || e); return false; }
+  } catch (e) { sbReportWriteError('Lịch tuần', e); return false; }
 }
 async function sbUpsertDirectory(m) {
   if (!sbReady() || !m || !m.id) return false;
@@ -170,7 +181,7 @@ async function sbUpsertDirectory(m) {
     const { error } = await window.sb.from('directory_members').upsert({ id: m.id, data: m, updated_at: new Date().toISOString() }, { onConflict: 'id' });
     if (error) throw error;
     return true;
-  } catch (e) { console.warn('sbUpsertDirectory:', e.message || e); return false; }
+  } catch (e) { sbReportWriteError('Danh bạ', e); return false; }
 }
 async function sbSaveSiteConfig(cfg) {
   if (!sbReady() || !cfg) return false;
@@ -178,7 +189,20 @@ async function sbSaveSiteConfig(cfg) {
     const { error } = await window.sb.from('site_config').upsert({ id: 'main', data: cfg, updated_at: new Date().toISOString() }, { onConflict: 'id' });
     if (error) throw error;
     return true;
-  } catch (e) { console.warn('sbSaveSiteConfig:', e.message || e); return false; }
+  } catch (e) { sbReportWriteError('Cấu hình', e); return false; }
+}
+
+// Làm mới giao diện an toàn khi có dữ liệu mới từ thiết bị khác (không phá form đang gõ)
+function sbSafeRefreshUi() {
+  if (!state.currentUser) return;
+  if (state.tab === 'newsEditor' || state.tab === 'profile') return;
+  const activeTag = document.activeElement?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+  const modalOpen = !document.getElementById('modalBackdrop')?.classList.contains('hidden');
+  if (modalOpen) return;
+  if (typeof renderView === 'function') renderView();
+  const taskModalOpen = !document.getElementById('taskModalBackdrop')?.classList.contains('hidden');
+  if (taskModalOpen && typeof renderTaskModal === 'function') renderTaskModal();
 }
 
 // Đẩy toàn bộ dữ liệu hiện tại lên Supabase (dùng cho nút đồng bộ thủ công trong Backend)
@@ -190,19 +214,24 @@ async function sbPushAllLocalToCloud() {
   try {
     if (typeof showToast === 'function') showToast('Đang đồng bộ toàn bộ dữ liệu lên Supabase...', 'info');
     if (state.accounts?.length) {
-      await window.sb.from('accounts').upsert(state.accounts.map(sbAccToRow), { onConflict: 'id' });
+      const { error } = await window.sb.from('accounts').upsert(state.accounts.map(sbAccToRow), { onConflict: 'id' });
+      if (error) throw error;
     }
     if (state.newsArticles?.length) {
-      await window.sb.from('news_articles').upsert(state.newsArticles.map(sbNewsToRow), { onConflict: 'id' });
+      const { error } = await window.sb.from('news_articles').upsert(state.newsArticles.map(sbNewsToRow), { onConflict: 'id' });
+      if (error) throw error;
     }
     if (state.tasks?.length) {
-      await window.sb.from('tasks').upsert(state.tasks.map(t => ({ id: t.id, data: t, updated_at: new Date().toISOString() })), { onConflict: 'id' });
+      const { error } = await window.sb.from('tasks').upsert(state.tasks.map(t => ({ id: t.id, data: t, updated_at: new Date().toISOString() })), { onConflict: 'id' });
+      if (error) throw error;
     }
     if (state.schedules?.length) {
-      await window.sb.from('weekly_schedules').upsert(state.schedules.map(s => ({ id: s.id, data: s, updated_at: new Date().toISOString() })), { onConflict: 'id' });
+      const { error } = await window.sb.from('weekly_schedules').upsert(state.schedules.map(s => ({ id: s.id, data: s, updated_at: new Date().toISOString() })), { onConflict: 'id' });
+      if (error) throw error;
     }
     if (state.directory?.length) {
-      await window.sb.from('directory_members').upsert(state.directory.map(m => ({ id: m.id, data: m, updated_at: new Date().toISOString() })), { onConflict: 'id' });
+      const { error } = await window.sb.from('directory_members').upsert(state.directory.map(m => ({ id: m.id, data: m, updated_at: new Date().toISOString() })), { onConflict: 'id' });
+      if (error) throw error;
     }
     if (state.siteConfig) {
       await sbSaveSiteConfig(state.siteConfig);
@@ -210,22 +239,25 @@ async function sbPushAllLocalToCloud() {
     window.sbStatus.connected = true;
     window.sbStatus.mode = 'cloud';
     window.sbStatus.lastSync = new Date().toLocaleTimeString('vi-VN');
+    window.sbStatus.lastError = '';
     if (typeof showToast === 'function') showToast('Đã đồng bộ toàn bộ dữ liệu lên Supabase thành công!', 'success');
     if (typeof renderView === 'function' && state.currentUser && state.tab === 'backend') renderView();
   } catch (e) {
-    window.sbStatus.lastError = e.message || String(e);
-    if (typeof showToast === 'function') showToast('Lỗi đồng bộ Supabase: ' + (e.message || e), 'error');
+    sbReportWriteError('Đồng bộ tất cả', e);
   }
 }
 
-// Tải toàn bộ dữ liệu từ Supabase khi mở web (nếu bảng trống thì tự seed từ dữ liệu khởi tạo)
-async function sbSyncAllFromCloud() {
-  if (!sbReady()) return;
+let _sbSyncBusy = false;
+async function sbSyncAllFromCloud(silent = true) {
+  if (!sbReady() || _sbSyncBusy) return false;
+  _sbSyncBusy = true;
   let syncedAny = false;
   try {
     // 1. Accounts
     const { data: accRows, error: accErr } = await window.sb.from('accounts').select('*');
-    if (!accErr && Array.isArray(accRows)) {
+    if (accErr) {
+      console.warn('accounts select error:', accErr);
+    } else if (Array.isArray(accRows)) {
       if (accRows.length > 0) {
         state.accounts = accRows.map(sbRowToAcc);
         if (typeof saveAccounts === 'function') saveAccounts();
@@ -253,7 +285,10 @@ async function sbSyncAllFromCloud() {
 
     // 3. Tasks
     const { data: taskRows, error: taskErr } = await window.sb.from('tasks').select('*');
-    if (!taskErr && Array.isArray(taskRows)) {
+    if (taskErr) {
+      console.warn('tasks select error:', taskErr);
+      if (!silent && typeof showToast === 'function') showToast('Chưa đọc được bảng tasks trên Supabase: ' + taskErr.message, 'error');
+    } else if (Array.isArray(taskRows)) {
       if (taskRows.length > 0) {
         state.tasks = taskRows.map(r => r.data).filter(Boolean);
       } else if (state.tasks?.length) {
@@ -301,10 +336,43 @@ async function sbSyncAllFromCloud() {
       window.sbStatus.connected = true;
       window.sbStatus.mode = 'cloud';
       window.sbStatus.lastSync = new Date().toLocaleTimeString('vi-VN');
-      if (state.currentUser && typeof renderView === 'function') renderView();
+      sbSafeRefreshUi();
     }
+    return syncedAny;
   } catch (e) {
     window.sbStatus.lastError = e.message || String(e);
     console.warn('sbSyncAllFromCloud:', e);
+    return false;
+  } finally {
+    _sbSyncBusy = false;
   }
+}
+
+// Lắng nghe Realtime + tự động đồng bộ khi quay lại tab & mỗi 15 giây
+let _sbRealtimeStarted = false;
+function sbStartLiveSync() {
+  if (!sbReady() || _sbRealtimeStarted) return;
+  _sbRealtimeStarted = true;
+  try {
+    window.sb
+      .channel('vpdt-live-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => sbSyncAllFromCloud(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'news_articles' }, () => sbSyncAllFromCloud(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'weekly_schedules' }, () => sbSyncAllFromCloud(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'directory_members' }, () => sbSyncAllFromCloud(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'accounts' }, () => sbSyncAllFromCloud(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_config' }, () => sbSyncAllFromCloud(true))
+      .subscribe((status) => {
+        window.sbStatus.realtime = status === 'SUBSCRIBED';
+      });
+  } catch (e) {
+    console.warn('Realtime subscribe fallback to polling:', e);
+  }
+  window.addEventListener('focus', () => sbSyncAllFromCloud(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') sbSyncAllFromCloud(true);
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') sbSyncAllFromCloud(true);
+  }, 15000);
 }

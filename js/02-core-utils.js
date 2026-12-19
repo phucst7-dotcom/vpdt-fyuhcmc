@@ -18,7 +18,8 @@ try {
 state.editingNewsId = null;
 state.draftCoverImage = '';
 
-const ACCOUNTS_STORAGE_KEY = 'fyu_accounts_v1';
+const ACCOUNTS_STORAGE_KEY = 'fyu_accounts_v2';
+try { localStorage.removeItem('fyu_accounts_v1'); } catch (e) {}
 function saveAccounts() {
   try {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(state.accounts));

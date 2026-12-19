@@ -27,6 +27,8 @@ function handleLoginSubmit(e) {
   updateNavVisibility();
   navigate('dashboard');
   setTimeout(() => { positionNavPill(true); if (state.tab === 'dashboard') { updateNewsTrack(true); startNewsAuto(); } }, 60);
+  if (typeof sbSyncAllFromCloud === 'function') sbSyncAllFromCloud(false);
+  if (typeof sbStartLiveSync === 'function') sbStartLiveSync();
   showToast(`Chào ${acc.displayName} (${ROLE_META[acc.role].label})`, 'success');
 }
 function handleLogout() {

@@ -90,22 +90,9 @@ const CHI_DOAN_SAMPLE = Array.from({ length: 60 }, (_, idx) => {
 });
 
 const INITIAL_ACCOUNTS = [
-  { id: 'AC01', username: 'sysadmin', password: 'Sys@2026', displayName: 'Quản trị hệ thống', group: 'SYSTEM', role: 'SYS_ADMIN', unit: 'vanphongdientu.fyuhcmc.vn', status: 'Hoạt động' },
-  { id: 'AC02', username: 'btv.luc', password: 'Btv@2026', displayName: 'Phạm Văn Lực', group: 'BTV', role: 'BTV', unit: 'Bí thư Đoàn Phân hiệu', status: 'Hoạt động' },
-  { id: 'AC03', username: 'btv.phuc', password: 'Btv@2026', displayName: 'Trần Trọng Phúc', group: 'BTV', role: 'BTV', unit: 'UV BTV · Ban Tổ chức', status: 'Hoạt động' },
-  { id: 'AC04', username: 'bch.phuc', password: 'Bch@2026', displayName: 'Huỳnh Ngọc Anh', group: 'BCH', role: 'BCH', unit: 'UV BCH · Cụm A, C1–C4', status: 'Hoạt động' },
-  { id: 'AC05', username: 'bch.hien', password: 'Bch@2026', displayName: 'Huỳnh Thị Thu Hiền', group: 'BCH', role: 'BCH', unit: 'UV UBKT · Cụm B, C, E, F, ĐTQT', status: 'Hoạt động' },
-  { id: 'AC06', username: 'vanphong', password: 'Vp@2026', displayName: 'Văn phòng Đoàn Phân hiệu', group: 'VP', role: 'VAN_PHONG', unit: 'Phòng V001', status: 'Hoạt động' },
-  ...CHI_DOAN_SAMPLE.slice(0, 15).map((cd, i) => ({
-    id: 'CD' + String(i + 1).padStart(2, '0'),
-    username: 'cd.' + cd.code.toLowerCase().replace('đ','d'),
-    password: 'Cd@2026',
-    displayName: `BCH Chi đoàn ${cd.code}`,
-    group: 'CHI_DOAN',
-    role: 'CHI_DOAN',
-    unit: `${cd.code} (${cd.officers} cán bộ)`,
-    status: 'Hoạt động'
-  }))
+  { id: 'AC01', username: 'admin', password: 'Admin@2026', displayName: 'Quản trị hệ thống', group: 'SYSTEM', role: 'SYS_ADMIN', unit: 'vanphongdientu.fyuhcmc.vn', status: 'Hoạt động' },
+  { id: 'AC02', username: 'btv.test', password: 'Btv@2026', displayName: 'Phạm Văn Lực', group: 'BTV', role: 'BTV', unit: 'Bí thư Đoàn Phân hiệu', status: 'Hoạt động' },
+  { id: 'AC03', username: 'cd.k65a', password: 'Cd@2026', displayName: 'BCH Chi đoàn K65A', group: 'CHI_DOAN', role: 'CHI_DOAN', unit: 'Chi đoàn K65A', status: 'Hoạt động' }
 ];
 
 const DEFAULT_SITE_CONFIG = {
